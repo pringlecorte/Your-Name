@@ -817,7 +817,7 @@ class Player:
         self.TOP_SPEED = max_speed
         self.MOVEMENT_SPEED = 0
 
-        self.PLAYER_DIRECTION = 90*(math.pi/180)
+        self.PLAYER_DIRECTION = math.radians(90)
         self.PLAYER_TURN_SPEED = 1.5 * (math.pi/180)
 
         self.PLAYER_LENGTH = length
@@ -886,63 +886,131 @@ class Raycaster():
 
         self.THRESHOLD = 150
     def RayRenderer(self, color):
-        self.ANGLE = -FOV//2 
+        self.ANGLE = math.radians(-FOV//2) 
         self.RAY_POSITION = 0
 
-        self.CENTER_X = self.FINAL_X = self.proxy.x + self.proxy.PLAYER_LENGTH
-        self.CENTER_Y = self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH
+        # HORIZONTAL INTERSECTION
 
-        if MULTIPLAYER:
-            self.ANGLE = -FOV//4
-            self.RAY_POSITION = starting_ray_pos
-            self.RAY_COUNT = PROJECTED_RAYS//2
+        self.START_X = self.FINAL_X = self.proxy.x + self.proxy.PLAYER_LENGTH/2
+        self.START_Y = self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH/2
+
+        self.PLAYER_ANGLE = math.degrees(self.proxy.PLAYER_DIRECTION)
         
-
+        
         for ray in range(self.RAY_COUNT):
+            self.HORIZONTAL_DIR = -math.cos(self.ANGLE + self.proxy.PLAYER_DIRECTION)
+            self.VERTICAL_DIR = math.sin(self.ANGLE + self.proxy.PLAYER_DIRECTION)
+
+            self.RANDOM_KID = math.tan(self.ANGLE + self.proxy.PLAYER_DIRECTION)
+            
             self.COLOR = 1
-            self.CENTER_X = self.FINAL_X = self.proxy.x + self.proxy.PLAYER_LENGTH
-            self.CENTER_Y = self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH
-    
-            self.FINAL_X = self.proxy.x + self.proxy.PLAYER_LENGTH//2
-            self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH//2
 
-            while not self.map.wall_at(self.FINAL_X, self.FINAL_Y):
-                self.FINAL_X -= 2 * (math.cos(self.proxy.PLAYER_DIRECTION + (math.pi/180)*self.ANGLE))
-                self.FINAL_Y -= 2 * (math.sin(self.proxy.PLAYER_DIRECTION + (math.pi/180)*self.ANGLE))
-                
-                self.DISTANCE = math.dist((self.FINAL_X, self.FINAL_Y), (self.CENTER_X, self.CENTER_Y))
+            if self.VERTICAL_DIR > 0: ## if facing up
+                self.Y_EXTRA = -(self.START_Y % TILE_SIZE) - 0.000000001
+            else:
+                self.Y_EXTRA = TILE_SIZE - (self.START_Y % TILE_SIZE)
+            
+            if self.HORIZONTAL_DIR > 0: # if facing right
+                self.X_EXTRA = abs(self.Y_EXTRA/(0.00000001 + abs(self.RANDOM_KID)))
+            else:
+                self.X_EXTRA = -1 * abs(self.Y_EXTRA/(0.00000001 + abs(self.RANDOM_KID)))
 
-                if self.DISTANCE > self.THRESHOLD:
+            self.FINAL_X, self.FINAL_Y = self.START_X + self.X_EXTRA, self.START_Y + self.Y_EXTRA
+            
+            ## HORIZONTAL
+            self.Y_STEP = TILE_SIZE
+            self.X_STEP = self.Y_STEP/(0.00000001 + abs(self.RANDOM_KID)) ### hahahahaa HOLY IS THAT A GEOMETRY DASH REFERENCE
+            
+            for i in range(20):
+                try:
+                    if self.map.wall_at(self.FINAL_X, self.FINAL_Y):
+                        break
+                except IndexError:
                     break
-                    
-                #if self.FINAL_X - self.proxy.x > 20:
-                #    break
+                
+                if self.VERTICAL_DIR >= 0:
+                    self.FINAL_Y -= self.Y_STEP 
+                 
+                else:
+                    self.FINAL_Y += self.Y_STEP
+                 
+                
+                if self.HORIZONTAL_DIR > 0:
+                    self.FINAL_X += self.X_STEP
+                else:
+                    self.FINAL_X -= self.X_STEP
 
 
-            if self.DISTANCE < self.THRESHOLD:
-                self.NORMALIZED_DISTANCE = 1/(math.cos(self.ANGLE * math.pi/180)*self.DISTANCE + 0.00001)
+            if self.HORIZONTAL_DIR > 0: # if facing right
+                self.X_EXTRA =  TILE_SIZE - self.START_X % TILE_SIZE 
+            else:
+                self.X_EXTRA = -(self.START_X  % TILE_SIZE) - 0.000000001
 
-                self.COLOR *= 8000/(self.DISTANCE + 0.001)
+            if self.VERTICAL_DIR > 0: ## if facing up
+                self.Y_EXTRA = -1 * abs(self.X_EXTRA * self.RANDOM_KID)
+            else:
+                self.Y_EXTRA = abs(self.X_EXTRA * self.RANDOM_KID)
 
-                self.COLOR = max(0, self.COLOR)
-                self.COLOR = min(self.COLOR, 255)
+            self.FINAL_X_2, self.FINAL_Y_2  = self.START_X + self.X_EXTRA, self.START_Y + self.Y_EXTRA
 
-                self.RANDOM_PALETTE = random.uniform(0.1, 0.4)
+            ## VERTICAL
+            self.X_STEP = TILE_SIZE
+            self.Y_STEP = self.X_STEP * abs(self.RANDOM_KID) 
 
-                if int(MINIGAME_NUMBER) == 10:
-                    self.RANDOM_PALETTE = color
+            for i in range(20):
+                try:
+                    if self.map.wall_at(self.FINAL_X_2, self.FINAL_Y_2):
+                        break
+                except IndexError:
+                    break
 
+                if self.VERTICAL_DIR >= 0:
+                    self.FINAL_Y_2 -= self.Y_STEP
+        
+                else:
+                    self.FINAL_Y_2 += self.Y_STEP
+    
+                
+                if self.HORIZONTAL_DIR > 0:
+                    self.FINAL_X_2 += self.X_STEP
+                else:
+                    self.FINAL_X_2 -= self.X_STEP
+
+            ## DISTANCE
+            self.DISTANCE_1 = math.dist((self.START_X, self.START_Y), (self.FINAL_X, self.FINAL_Y))
+            self.DISTANCE_2 = math.dist((self.START_X, self.START_Y), (self.FINAL_X_2, self.FINAL_Y_2))
+
+            self.DISTANCE = min(self.DISTANCE_1, self.DISTANCE_2)
+
+            self.NORMALIZED_DISTANCE = 1/(math.cos(self.ANGLE * math.pi/180)*self.DISTANCE + 0.00001)
+            ## PAINTING
+            self.COLOR *= 8000/(self.DISTANCE + 0.001)
+
+            self.COLOR = max(0, self.COLOR)
+            self.COLOR = min(self.COLOR, 255)
+
+            self.RANDOM_PALETTE = random.uniform(0.1, 0.4)
+
+            if self.DISTANCE_1 == self.DISTANCE:
+                pygame.draw.line(SCREEN, (255, 0, 255), (self.START_X, self.START_Y), (self.FINAL_X, self.FINAL_Y))
+            elif self.DISTANCE_2 == self.DISTANCE:
+                pygame.draw.line(SCREEN, (255, 0, 255), (self.START_X, self.START_Y), (self.FINAL_X_2, self.FINAL_Y_2))
             
-            # pygame.draw.line(SCREEN, (255, 0, 255), (self.proxy.x, self.proxy.y), (self.FINAL_X, self.FINAL_Y))
-            
-                pygame.draw.line(SCREEN, (int(color*self.COLOR), int(self.RANDOM_PALETTE*self.COLOR), int(color*self.COLOR)), (self.RAY_POSITION, self.MIDPOINT + self.NORMALIZED_DISTANCE*8000), (self.RAY_POSITION, self.MIDPOINT - self.NORMALIZED_DISTANCE*8000), ((WIDTH * TILE_SIZE)//PROJECTED_RAYS + 2))
-            
+            pygame.draw.line(SCREEN, (int(color*self.COLOR), int(self.RANDOM_PALETTE*self.COLOR), int(color*self.COLOR)), (self.RAY_POSITION, self.MIDPOINT + 8000 * self.NORMALIZED_DISTANCE), (self.RAY_POSITION, self.MIDPOINT - 8000 * self.NORMALIZED_DISTANCE), ((WIDTH * TILE_SIZE)//PROJECTED_RAYS + 2))
+           
             self.RAY_POSITION += WIDTH * TILE_SIZE/self.RAY_COUNT
-            self.ANGLE += RES
+            self.ANGLE += math.radians(RES)
+
+
+            
+            
+    def RAY_DRAWER(self):
+        pygame.draw.line(SCREEN, (255, 255, 255), (self.proxy.x + self.proxy.PLAYER_LENGTH, self.proxy.y + self.proxy.PLAYER_LENGTH), (self.proxy.x + self.proxy.PLAYER_LENGTH - (100 * math.cos(self.proxy.PLAYER_DIRECTION)), self.proxy.y + self.proxy.PLAYER_LENGTH - (100 * math.sin(self.proxy.PLAYER_DIRECTION))))
 
 
 pygame.init()
-WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER = Menu(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER)
+WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER = 20, 10, 90, 0.1, int(90/0.1), False
+#WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER = Menu(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER)
 SCREEN = pygame.display.set_mode((WIDTH * TILE_SIZE, HEIGHT * TILE_SIZE))
 REFRESH_RATE = pygame.time.Clock()
 
@@ -956,10 +1024,11 @@ while True:
     SCREEN.fill((0, 0, 0))
     pygame.draw.rect(SCREEN, (0, 0, 0), (0, HEIGHT * TILE_SIZE/2, WIDTH * TILE_SIZE, HEIGHT * TILE_SIZE/2))
 
-    #map.D_MAP()
-    #PLAYER_1.DRAW()
+    map.D_MAP()
+    PLAYER_1.DRAW()
     PLAYER_1.PLAYER_CONTROLS()
     RC.RayRenderer(0.4)
+    RC.RAY_DRAWER()
 
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
