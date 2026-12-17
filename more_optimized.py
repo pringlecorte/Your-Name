@@ -871,7 +871,6 @@ class Player:
 
         self.x, self.y = self.next_x, self.next_y
 
-        print(self.MOVEMENT_SPEED)
 
     def DRAW(self):
         pygame.draw.rect(SCREEN, (0, 255, 255), (self.x, self.y, self.PLAYER_LENGTH, self.PLAYER_LENGTH))
@@ -881,11 +880,11 @@ class Raycaster():
     def __init__(self, color, player_id):
         self.proxy = player_id
         self.map = map
-        self.COLOR = color
 
         self.RAY_COUNT = PROJECTED_RAYS
         self.MIDPOINT = HEIGHT * TILE_SIZE/2
 
+        self.THRESHOLD = 150
     def RayRenderer(self, color):
         self.ANGLE = -FOV//2 
         self.RAY_POSITION = 0
@@ -900,6 +899,7 @@ class Raycaster():
         
 
         for ray in range(self.RAY_COUNT):
+            self.COLOR = 1
             self.CENTER_X = self.FINAL_X = self.proxy.x + self.proxy.PLAYER_LENGTH
             self.CENTER_Y = self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH
     
@@ -907,26 +907,35 @@ class Raycaster():
             self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH//2
 
             while not self.map.wall_at(self.FINAL_X, self.FINAL_Y):
-                self.FINAL_X -= math.cos(self.proxy.PLAYER_DIRECTION + (math.pi/180)*int(self.ANGLE))
-                self.FINAL_Y -= math.sin(self.proxy.PLAYER_DIRECTION + (math.pi/180)*int(self.ANGLE))
+                self.FINAL_X -= 2 * (math.cos(self.proxy.PLAYER_DIRECTION + (math.pi/180)*self.ANGLE))
+                self.FINAL_Y -= 2 * (math.sin(self.proxy.PLAYER_DIRECTION + (math.pi/180)*self.ANGLE))
+                
+                self.DISTANCE = math.dist((self.FINAL_X, self.FINAL_Y), (self.CENTER_X, self.CENTER_Y))
 
-                # print(self.FINAL_X, self.FINAL_Y)
+                if self.DISTANCE > self.THRESHOLD:
+                    break
+                    
+                #if self.FINAL_X - self.proxy.x > 20:
+                #    break
 
-            self.DISTANCE = math.dist((self.FINAL_X, self.FINAL_Y), (self.CENTER_X, self.CENTER_Y))
 
-            self.NORMALIZED_DISTANCE = 1/(math.cos(self.ANGLE * math.pi/180)*self.DISTANCE + 0.00001)
+            if self.DISTANCE < self.THRESHOLD:
+                self.NORMALIZED_DISTANCE = 1/(math.cos(self.ANGLE * math.pi/180)*self.DISTANCE + 0.00001)
 
-            self.COLOR *= 15000/(self.DISTANCE + 0.001)
-            self.COLOR = max(0, self.COLOR)
-            self.COLOR = min(self.COLOR, 255)
+                self.COLOR *= 8000/(self.DISTANCE + 0.001)
 
-            self.RANDOM_PALETTE = random.uniform(0.1, 0.4)
+                self.COLOR = max(0, self.COLOR)
+                self.COLOR = min(self.COLOR, 255)
 
-            if int(MINIGAME_NUMBER) == 10:
-                self.RANDOM_PALETTE = color
+                self.RANDOM_PALETTE = random.uniform(0.1, 0.4)
+
+                if int(MINIGAME_NUMBER) == 10:
+                    self.RANDOM_PALETTE = color
+
             
             # pygame.draw.line(SCREEN, (255, 0, 255), (self.proxy.x, self.proxy.y), (self.FINAL_X, self.FINAL_Y))
-            pygame.draw.line(SCREEN, (int(color*self.COLOR), int(self.RANDOM_PALETTE*self.COLOR), int(color*self.COLOR)), (self.RAY_POSITION, self.MIDPOINT + self.NORMALIZED_DISTANCE*8000), (self.RAY_POSITION, self.MIDPOINT - self.NORMALIZED_DISTANCE*8000), ((WIDTH * TILE_SIZE)//PROJECTED_RAYS + 2))
+            
+                pygame.draw.line(SCREEN, (int(color*self.COLOR), int(self.RANDOM_PALETTE*self.COLOR), int(color*self.COLOR)), (self.RAY_POSITION, self.MIDPOINT + self.NORMALIZED_DISTANCE*8000), (self.RAY_POSITION, self.MIDPOINT - self.NORMALIZED_DISTANCE*8000), ((WIDTH * TILE_SIZE)//PROJECTED_RAYS + 2))
             
             self.RAY_POSITION += WIDTH * TILE_SIZE/self.RAY_COUNT
             self.ANGLE += RES
@@ -942,12 +951,10 @@ PLAYER_2 = Player(208, 288, 5, 5, "cloverforever0905")
 
 RC = Raycaster(100, PLAYER_1)
 while True:
-    print(PROJECTED_RAYS)
+    REFRESH_RATE.tick(30) 
 
-    REFRESH_RATE.tick(20) 
-
-    SCREEN.fill((20, 1, 20))
-    pygame.draw.rect(SCREEN, (50, 57, 22), (0, HEIGHT * TILE_SIZE/2, WIDTH * TILE_SIZE, HEIGHT * TILE_SIZE/2))
+    SCREEN.fill((0, 0, 0))
+    pygame.draw.rect(SCREEN, (0, 0, 0), (0, HEIGHT * TILE_SIZE/2, WIDTH * TILE_SIZE, HEIGHT * TILE_SIZE/2))
 
     #map.D_MAP()
     #PLAYER_1.DRAW()
@@ -969,3 +976,4 @@ while True:
 ## angle = math.atan2(dx/dy)
 ## distance = (y1 - y2)/math.sin(angle)
 ## imma weigh the benefits first
+# PLANNING ON USING DDA
