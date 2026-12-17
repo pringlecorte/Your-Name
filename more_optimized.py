@@ -46,8 +46,6 @@ def PsuedoGameLoading():
 
 
 def Menu(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER):
-    pygame.display.iconify()
-    print()
     WIDTH = HEIGHT = 0
     while WIDTH == 0:
         WIDTH = input("'How wide would my memory replay need to be to remember his name..?' (Screen WIDTH [10-30]): ")
@@ -55,6 +53,7 @@ def Menu(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER):
             print("Do you not want me to remember...")
             print()
             WIDTH = 0
+    WIDTH = int(WIDTH)
     print()
     while HEIGHT == 0:
         HEIGHT = input("'How tall would my memory replay need to be to remember his name..?' (Screen HEIGHT [10-15]: ")
@@ -62,6 +61,7 @@ def Menu(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER):
             print("Do you not want me to remember...")
             print()
             HEIGHT = 0
+    HEIGHT = int(HEIGHT)
     print()
     while FOV == 0:
         FOV = input("'How narrow was my vision when I still had him...'(FOV, [60-180], smaller is narrower view): ")
@@ -70,15 +70,26 @@ def Menu(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER):
             print()
             FOV = 0
     FOV = int(FOV)
+    
     print()
     while RES == 0:
         RES =  input("'How vivid does my memory need to be to remember your name...'(RES, [1-5]. Smaller is more defined): ")
-        if not RES.isdigit() or not(1<=int(RES)<=5):
+        
+        try:
+            RES = float(RES)
+            break
+        except ValueError:
+            print("Did I forget to take my meds again...why is everything so blocky?")
+            print()
+            RES = 0
+            continue
+
+        if RES.isalpha() or not(0<float(RES)<=5):
             print("Did I forget to take my meds again...why is everything so blocky?")
             print()
             RES = 0
         
-    RES = int(RES)
+
     print()
     while MULTIPLAYER == 0:
         MULTIPLAYER = input("Does...does my memory involve..'him'? (number people playing [1-2]. 2 Players required for Narrative Story (Don't worry, you can play Multiplayer with only yourself but it's gonna take longer, trust)): ")
@@ -92,12 +103,15 @@ def Menu(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER):
     else:
         MULTIPLAYER = False
 
-    basics = '[SYSTEM]: To move around, press WASD/Arrow Key. If playing on MULTIPLAYER, player "Stella" is on the left, and player "cloverforever0905" on the right'
-    typewrite(basics, 0.04, 2)
+    #basics = '[SYSTEM]: To move around, press WASD/Arrow Key. If playing on MULTIPLAYER, player "Stella" is on the left, and player "cloverforever0905" on the right'
+    #typewrite(basics, 0.04, 2)
 
     PROJECTED_RAYS = FOV//RES
     if PROJECTED_RAYS == 0:
         PROJECTED_RAYS = 1
+    
+    PROJECTED_RAYS = int(PROJECTED_RAYS)
+    return WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER
 
 def Multiplayer_Menu(MINIGAME_NUMBER):
     print()
@@ -142,10 +156,7 @@ def Multiplayer_Menu(MINIGAME_NUMBER):
         else:
             GAME_FILES[int(MINIGAME_NUMBER) - 1].GAME_START()
 
-#Menu(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER)
-print(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER)
-success = pygame.display.iconify()
-print(success)  # Will print False if your Linux environment blocked it
+
 
 def choiceToPlay():
     REPLAY = 'F'
@@ -768,7 +779,7 @@ class Map:
             [1, 0, 0, 0, 0, 2, 0, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
             [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],    
         ]
-        self.TileSize = Width//3 + 1
+        
         self.maps = {
             1:self.map1,
             2:self.map2,
@@ -776,14 +787,29 @@ class Map:
         }
         global mapnum
     def wall_at(self,x,y):
-        return self.maps[mapnum][int(y//TileSize)][int(x//TileSize)] != 0 
+        return self.maps[MAP_NUM][int(y//TILE_SIZE)][int(x//TILE_SIZE)] != 0 
+
+    def D_MAP(self):
+        for row in range(len(self.maps[MAP_NUM])):
+            for col in range(len(self.maps[MAP_NUM][row])):
+                if self.maps[MAP_NUM][row][col] == 0:
+                    self.COLOR = (20, 20, 20)
+                elif self.maps[MAP_NUM][row][col] == 1:
+                    self.COLOR = (255, 255, 255)
+                elif self.maps[MAP_NUM][row][col] == 2:
+                    self.COLOR = (255, 20, 20)
+
+                pygame.draw.rect(SCREEN, self.COLOR, (col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE))
+                
 
 map = Map()
 
 class Player:
-    def __init__(self, x, y, max_speed, length):
+    def __init__(self, x, y, max_speed, length, name):
         self.x = x
         self.y = y
+
+        self.name = name
 
         self.next_x = x
         self.next_y = y
@@ -802,16 +828,17 @@ class Player:
 
     def PLAYER_CONTROLS(self):
         self.LEFT_RIGHT = 0
+        key = pygame.key.get_pressed()
 
         if key[pygame.K_a]:
             self.LEFT_RIGHT = -1
 
-            if key[pygame.K_s] and key[pygame.K_a]:
+            if key[pygame.K_a]:
                 self.PLAYER_DIRECTION -= 0.009
         
 
         if key[pygame.K_d]:
-            self.LEFT_RIGHT = -1
+            self.LEFT_RIGHT = 1
 
             if key[pygame.K_s] and key[pygame.K_d]:
                 self.PLAYER_DIRECTION += 0.009
@@ -830,32 +857,39 @@ class Player:
             if self.MOVEMENT_SPEED < 0:
                 self.MOVEMENT_SPEED += 0.005
         
-        self.next_x = self.x + self.MOVEMENT_SPEED*math.cos(self.PLAYER_DIRECTION)
-        self.next_y = self.y + self.MOVEMENT_SPEED*math.sin(self.PLAYER_DIRECTION)
+        self.next_x = self.x + self.MOVEMENT_SPEED * math.cos(self.PLAYER_DIRECTION)
+        self.next_y = self.y + self.MOVEMENT_SPEED * math.sin(self.PLAYER_DIRECTION)
         
         if not(self.map.wall_at(self.next_x, self.next_y) or self.map.wall_at(self.next_x + self.PLAYER_LENGTH, self.next_y) or self.map.wall_at(self.next_x, self.next_y + self.PLAYER_LENGTH) or self.map.wall_at(self.next_x + self.PLAYER_LENGTH, self.next_y + self.PLAYER_LENGTH)):
             self.x = self.next_x
             self.y = self.next_y
+
         else:
-            self.MovementSpeed *= -0.5
+            self.MOVEMENT_SPEED *= -0.5
 
         self.PLAYER_DIRECTION += self.PLAYER_TURN_SPEED * self.LEFT_RIGHT
 
         self.x, self.y = self.next_x, self.next_y
 
+        print(self.MOVEMENT_SPEED)
+
+    def DRAW(self):
+        pygame.draw.rect(SCREEN, (0, 255, 255), (self.x, self.y, self.PLAYER_LENGTH, self.PLAYER_LENGTH))
+
 
 class Raycaster():
-    def __init__(self, color, player_id, starting_ray_pos):
+    def __init__(self, color, player_id):
         self.proxy = player_id
         self.map = map
-        self.WALL_COLOR = color
+        self.COLOR = color
 
-        self.ANGLE = -FOV//2 
-        self.RAY_POSITION = starting_ray_pos
         self.RAY_COUNT = PROJECTED_RAYS
-        self.MIDPOINT = HEIGHT*TILESIZE/2
-    def RayRenderer(self, x, y, color, starting_ray_pos):
-        
+        self.MIDPOINT = HEIGHT * TILE_SIZE/2
+
+    def RayRenderer(self, color):
+        self.ANGLE = -FOV//2 
+        self.RAY_POSITION = 0
+
         self.CENTER_X = self.FINAL_X = self.proxy.x + self.proxy.PLAYER_LENGTH
         self.CENTER_Y = self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH
 
@@ -866,13 +900,20 @@ class Raycaster():
         
 
         for ray in range(self.RAY_COUNT):
-            self.FINAL_X = self.proxy.x + self.proxy.PLAYER_LENGTH
-            self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH
+            self.CENTER_X = self.FINAL_X = self.proxy.x + self.proxy.PLAYER_LENGTH
+            self.CENTER_Y = self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH
+    
+            self.FINAL_X = self.proxy.x + self.proxy.PLAYER_LENGTH//2
+            self.FINAL_Y = self.proxy.y + self.proxy.PLAYER_LENGTH//2
 
             while not self.map.wall_at(self.FINAL_X, self.FINAL_Y):
                 self.FINAL_X -= math.cos(self.proxy.PLAYER_DIRECTION + (math.pi/180)*int(self.ANGLE))
                 self.FINAL_Y -= math.sin(self.proxy.PLAYER_DIRECTION + (math.pi/180)*int(self.ANGLE))
+
+                # print(self.FINAL_X, self.FINAL_Y)
+
             self.DISTANCE = math.dist((self.FINAL_X, self.FINAL_Y), (self.CENTER_X, self.CENTER_Y))
+
             self.NORMALIZED_DISTANCE = 1/(math.cos(self.ANGLE * math.pi/180)*self.DISTANCE + 0.00001)
 
             self.COLOR *= 15000/(self.DISTANCE + 0.001)
@@ -884,8 +925,40 @@ class Raycaster():
             if int(MINIGAME_NUMBER) == 10:
                 self.RANDOM_PALETTE = color
             
-            pygame.draw.line(Screen, (int(color*self.COLOR), int(self.RANDOM_PALETTE*self.COLOR), int(color*self.COLOR)), (self.RAY_POSITION, self.MIDPOINT + self.DISTANCE*8000), (self.RAY_POSITION, self.MIDPOINT - self.DISTANCE*8000), ((WIDTH*TILE_SIZE)//PROJECTED_RAYS + 2))
+            # pygame.draw.line(SCREEN, (255, 0, 255), (self.proxy.x, self.proxy.y), (self.FINAL_X, self.FINAL_Y))
+            pygame.draw.line(SCREEN, (int(color*self.COLOR), int(self.RANDOM_PALETTE*self.COLOR), int(color*self.COLOR)), (self.RAY_POSITION, self.MIDPOINT + self.NORMALIZED_DISTANCE*8000), (self.RAY_POSITION, self.MIDPOINT - self.NORMALIZED_DISTANCE*8000), ((WIDTH * TILE_SIZE)//PROJECTED_RAYS + 2))
+            
+            self.RAY_POSITION += WIDTH * TILE_SIZE/self.RAY_COUNT
+            self.ANGLE += RES
 
+
+pygame.init()
+WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER = Menu(WIDTH, HEIGHT, FOV, RES, PROJECTED_RAYS, MULTIPLAYER)
+SCREEN = pygame.display.set_mode((WIDTH * TILE_SIZE, HEIGHT * TILE_SIZE))
+REFRESH_RATE = pygame.time.Clock()
+
+PLAYER_1 = Player(208, 288, 5, 5, "sT311a38")
+PLAYER_2 = Player(208, 288, 5, 5, "cloverforever0905")
+
+RC = Raycaster(100, PLAYER_1)
+while True:
+    print(PROJECTED_RAYS)
+
+    REFRESH_RATE.tick(20) 
+
+    SCREEN.fill((20, 1, 20))
+    pygame.draw.rect(SCREEN, (50, 57, 22), (0, HEIGHT * TILE_SIZE/2, WIDTH * TILE_SIZE, HEIGHT * TILE_SIZE/2))
+
+    #map.D_MAP()
+    #PLAYER_1.DRAW()
+    PLAYER_1.PLAYER_CONTROLS()
+    RC.RayRenderer(0.4)
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            sys.exit()
+
+    pygame.display.update()
 ## TO ADD:
 ## GAME MANAGER (instead of making player 1 do all the heavy lifting)
 ## main game loop
